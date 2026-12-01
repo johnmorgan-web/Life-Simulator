@@ -558,13 +558,13 @@ export default function Careers({ navigationRequest }: { navigationRequest?: Car
     const requirements = [
       {
         label: 'Education',
-        required: goal.req,
+        required: goal.req || '',
         met: !goal.req || state.credentials.includes(goal.req),
         inProgress: state.activeEdu === goal.req
       },
       {
         label: 'Certification',
-        required: goal.certReq,
+        required: goal.certReq || '',
         met: !goal.certReq || state.credentials.includes(goal.certReq),
         inProgress: state.activeEdu === goal.certReq
       },
@@ -709,7 +709,7 @@ export default function Careers({ navigationRequest }: { navigationRequest?: Car
                     </span>
                     <span className="group-hover:underline">{req.label}</span>
                   </span>
-                  <span className="text-xs text-slate-600 ml-2">{req.required}</span>
+                  <span className="text-xs text-slate-600 ml-2">{req.required || '-'}</span>
                   {(req.label === 'Education' || req.label === 'Certification' || req.label === 'Transit') && (
                     <span className="text-xs text-slate-400 ml-2">→</span>
                   )}
