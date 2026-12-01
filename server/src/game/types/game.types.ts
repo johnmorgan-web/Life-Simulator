@@ -217,6 +217,7 @@ export interface GameState {
   marketUsePlainLanguage: boolean;
   realEstateLearningLevel: string;
   realEstateUsePlainLanguage: boolean;
+  marketRecoveryMonthsRemaining: number;
 
   // Tracking
   ledger: LedgerEntry[];

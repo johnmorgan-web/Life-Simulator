@@ -89,6 +89,8 @@ export class MarketService {
       nextMonthStockShock: number;
     };
     appliedShock: number;
+    assetSpecificShocks?: Record<string, number>;
+    recoveryBoost: number;
   } {
     const baseEconomy = this.normalizeEconomyOverrides(state?.economyOverrides);
     const shouldResetHistoricalEventNextMonth = Boolean(state?.historicalEventResetNextMonth);
@@ -97,6 +99,9 @@ export class MarketService {
       : this.normalizeHistoricalEconomicEvent(state?.historicalEconomicEvent);
 
     let mergedShock = Number(baseEconomy.nextMonthStockShock || 0);
+    let assetSpecificShocks: Record<string, number> | undefined;
+    let recoveryBoost = 0;
+
     if (activeHistoricalEvent && Number(activeHistoricalEvent.monthsRemaining || 0) > 0) {
       const forcedShock = Math.max(
         -0.7,
@@ -105,6 +110,13 @@ export class MarketService {
       if (Math.abs(forcedShock) > 0.001) {
         mergedShock = Math.max(-0.7, Math.min(0.7, mergedShock + forcedShock));
       }
+      // Get asset-specific shocks from the event
+      if ((activeHistoricalEvent as any).assetSpecificShocks) {
+        assetSpecificShocks = (activeHistoricalEvent as any).assetSpecificShocks;
+      }
+    } else if (Number(state?.marketRecoveryMonthsRemaining || 0) > 0) {
+      // Apply recovery boost when market is recovering from an event
+      recoveryBoost = 0.05;
     }
 
     return {
@@ -113,6 +125,8 @@ export class MarketService {
         nextMonthStockShock: mergedShock,
       },
       appliedShock: mergedShock,
+      assetSpecificShocks,
+      recoveryBoost,
     };
   }
 
@@ -147,7 +161,14 @@ export class MarketService {
     return prices;
   }
 
-  advanceMarketPrices(currentPrices: any, year: number, month: number, overrides?: any): Record<string, number> {
+  advanceMarketPrices(
+    currentPrices: any,
+    year: number,
+    month: number,
+    overrides?: any,
+    assetSpecificShocks?: Record<string, number>,
+    recoveryBoost: number = 0,
+  ): Record<string, number> {
     const base = this.normalizeMarketPrices(currentPrices);
     const economy = this.normalizeEconomyOverrides(overrides);
     const next: Record<string, number> = {};
@@ -161,7 +182,16 @@ export class MarketService {
     for (const asset of stockMarketAssets) {
       const seed = this.utilitiesService.hashString(`${asset.ticker}-${year}-${month}`);
       const noise = (this.utilitiesService.mulberry32(seed)() - 0.5) * 2;
-      const monthlyMove = (asset.drift - driftPenalty) + (noise * asset.volatility * volatilityMultiplier) + shock;
+      
+      // Get asset-specific shock if available, otherwise use global shock
+      const assetShock = assetSpecificShocks && assetSpecificShocks[asset.ticker] !== undefined
+        ? Number(assetSpecificShocks[asset.ticker])
+        : shock;
+      
+      // Apply recovery boost if market is recovering from an event
+      const totalShock = assetShock + recoveryBoost;
+      
+      const monthlyMove = (asset.drift - driftPenalty) + (noise * asset.volatility * volatilityMultiplier) + totalShock;
       const boundedMove = Math.max(-0.45, Math.min(0.45, monthlyMove));
       const updated = Math.max(1, base[asset.ticker] * (1 + boundedMove));
       next[asset.ticker] = this.utilitiesService.round2(updated);

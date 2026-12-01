@@ -1662,6 +1662,7 @@ function createInitialState(): State {
 	marketUsePlainLanguage: false,
 	economyOverrides: { ...DEFAULT_ECONOMY_OVERRIDES },
 	economyOverrideMonthsRemaining: 0,
+	marketRecoveryMonthsRemaining: 0,
 	historicalEconomicEvent: null as HistoricalEconomicEventState | null,
 	historicalEventResetNextMonth: false,
 	realEstateLearningLevel: 'adult',
@@ -2024,6 +2025,7 @@ async function normalizeLoadedUserState(data: any, fallbackState: any, currentUs
 		realEstateUsePlainLanguage: data.usePlainLanguage ?? data.marketUsePlainLanguage ?? data.realEstateUsePlainLanguage ?? false,
 		economyOverrides: normalizeEconomyOverrides(data.economyOverrides),
 		economyOverrideMonthsRemaining: normalizeEconomyApplyMonths(data.economyOverrideMonthsRemaining),
+		marketRecoveryMonthsRemaining: Math.max(0, Number(data.marketRecoveryMonthsRemaining ?? 0)),
 		historicalEconomicEvent: normalizeHistoricalEconomicEvent(data.historicalEconomicEvent),
 		historicalEventResetNextMonth: Boolean(data.historicalEventResetNextMonth),
 		autoInvest: normalizeAutoInvestConfig(data.autoInvest),
@@ -3486,6 +3488,7 @@ function LoadedGameProvider({ children, initialGameState, reloadCatalogs }: { ch
 					? { ...DEFAULT_ECONOMY_OVERRIDES }
 					: { ...resolvedEconomyOverrides },
 				economyOverrideMonthsRemaining: shouldResetHistoricalEventNextMonth ? 0 : nextEconomyMonthsRemaining,
+				marketRecoveryMonthsRemaining: Math.max(0, Number(stockMarketOverride.marketRecoveryMonthsRemaining || 0)),
 				historicalEconomicEvent: effectiveHistoricalEvent && nextHistoricalMonthsRemaining > 0
 					? { ...effectiveHistoricalEvent, monthsRemaining: nextHistoricalMonthsRemaining }
 					: null,
