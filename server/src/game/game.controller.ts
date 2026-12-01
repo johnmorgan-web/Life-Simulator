@@ -193,6 +193,8 @@ export class GameController {
       nextYear,
       nextMonth,
       mergedEconomy.economyOverrides,
+      mergedEconomy.assetSpecificShocks,
+      mergedEconomy.recoveryBoost,
     );
     const marketPriceHistory = this.marketService.appendMarketPriceHistory(
       stateSnapshot?.marketPriceHistory,
@@ -204,6 +206,19 @@ export class GameController {
       nextMarketPrices,
       registeredUsers,
     );
+
+    // Calculate new recovery state: decrement if recovery is active, or start recovery if event just ended
+    let nextMarketRecoveryMonthsRemaining = Number(stateSnapshot?.marketRecoveryMonthsRemaining || 0);
+    const activeEvent = stateSnapshot?.historicalEconomicEvent;
+    const isEventEnding = activeEvent && Number(activeEvent.monthsRemaining || 0) === 1;
+    
+    if (isEventEnding) {
+      // Event is ending this month, start recovery phase for 3 months
+      nextMarketRecoveryMonthsRemaining = 3;
+    } else if (nextMarketRecoveryMonthsRemaining > 0) {
+      // Decrement recovery counter each month
+      nextMarketRecoveryMonthsRemaining = Math.max(0, nextMarketRecoveryMonthsRemaining - 1);
+    }
 
     return {
       marketPricesPrevious: previousMarketPrices,
@@ -217,6 +232,7 @@ export class GameController {
         ...mergedEconomy.economyOverrides,
         nextMonthStockShock: 0,
       },
+      marketRecoveryMonthsRemaining: nextMarketRecoveryMonthsRemaining,
     };
   }
 
