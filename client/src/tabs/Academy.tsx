@@ -174,6 +174,9 @@ export default function Academy() {
             <div className="w-full bg-slate-100 h-2 rounded-full mb-4 overflow-hidden">
               <div className="progress-fill" style={{ width: `${progress}%` }}></div>
             </div>
+            {inProgress && (
+              <p className="text-[10px] text-amber-600 font-bold mb-3">Month {Math.round(state.eduProgress[e.n] || 0)} of {e.m}</p>
+            )}
             {(() => {
               const previewSize = e.n === 'Masters Degree' ? 6 : 3
               const unlockPreview = getUnlockPreview(e.n, previewSize)
@@ -256,7 +259,7 @@ export default function Academy() {
                   <div className="font-bold text-sm text-slate-900 leading-tight">{node.n}</div>
                   <div className="text-[10px] text-slate-500">{node.m}mo · ${node.c}/mo · {node.type === 'degree' ? 'Degree' : 'Cert'}</div>
                   {owned && <div className="text-[10px] font-bold text-emerald-600">✓ Graduated</div>}
-                  {inProgress && <div className="text-[10px] font-bold text-amber-600">⏳ {Math.round(progress)}% done</div>}
+                  {inProgress && <div className="text-[10px] font-bold text-amber-600">⏳ {Math.round(progress)}% done ({Math.round((state.eduProgress[node.n] || 0))} / {node.m} months)</div>}
                   {(() => {
                     const previewSize = node.n === 'Masters Degree' ? 6 : 3
                     const unlockPreview = getUnlockPreview(node.n, previewSize)
