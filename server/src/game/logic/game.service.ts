@@ -88,6 +88,7 @@ export class GameService {
       lastNegotiationYear: null,
       lastAutoBumpMonth: 2,
       lastAutoBumpYear: 2026,
+      careerGoal: null,
       currentUser: null,
       ownsVehicle: null,
       garage: [],

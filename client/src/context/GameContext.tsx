@@ -3678,6 +3678,14 @@ function LoadedGameProvider({ children, initialGameState, reloadCatalogs }: { ch
 	}, [state])
 
 	useEffect(() => {
+		if (!state.id) return
+		const timer = setTimeout(() => {
+			saveGame(state)
+		}, 2000)
+		return () => clearTimeout(timer)
+	}, [state])
+
+	useEffect(() => {
 		if (!Array.isArray(jobBoard) || jobBoard.length === 0) return
 		let cancelled = false
 		const loadJobEligibility = async () => {

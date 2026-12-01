@@ -51,6 +51,8 @@ function calculateJobCompatibilityScore(job: Job, credentials: string[], transit
   return Math.max(0, Math.min(100, score))
 }
 
+// buildPrereqChain no longer used - Career Path Planner view removed
+/*
 function buildPrereqChain(credName: string | null, courses: any[]): any[] {
   if (!credName) return []
   const chain: any[] = []
@@ -65,13 +67,17 @@ function buildPrereqChain(credName: string | null, courses: any[]): any[] {
   }
   return chain
 }
+*/
 
 type SortKey = 'best-match' | 'certificates' | 'transit' | 'highest-pay' | 'lowest-pay' | 'alpha' | 'highest-edu' | 'lowest-edu'
-type CareerView = 'recommended' | 'all' | 'tree'
+type CareerView = 'recommended' | 'all'
+// ProgressTrack type no longer used - Career Path Planner view removed
+/*
 type ProgressTrack = {
   groupName: string
   jobs: Job[]
 }
+*/
 
 type CareerNavigationRequest = {
   view: CareerView
@@ -191,13 +197,13 @@ function getCareerFocusLabel(job: Job) {
 }
 
 export default function Careers({ navigationRequest }: { navigationRequest?: CareerNavigationRequest | null }) {
-  const { state, applyForJob, unapplyForJob, jobBoard, calculatePayNegotiationModifier, dispatch, getJobEligibility, academyCourses } = useGame()
+  const { state, applyForJob, unapplyForJob, jobBoard, calculatePayNegotiationModifier, dispatch, getJobEligibility } = useGame()
   const [sort, setSort] = useState<SortKey>('best-match')
   const [view, setView] = useState<CareerView>('all')
-  const [goalJobTitle, setGoalJobTitle] = useState<string>('')
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>('all')
   const [hoveredTooltip, setHoveredTooltip] = useState<string | null>(null)
+  const [careerGoal, setCareerGoalLocal] = useState<string | null>(null)
   const [showNegotiationModal, setShowNegotiationModal] = useState(false)
   const [negotiationModifier, setNegotiationModifier] = useState(0)
   const [negotiationDetails, setNegotiationDetails] = useState<null | {
@@ -212,6 +218,37 @@ export default function Careers({ navigationRequest }: { navigationRequest?: Car
   const [showNegotiationPracticeMode, setShowNegotiationPracticeMode] = useState(false)
   const [applyingJobTitle, setApplyingJobTitle] = useState<string | null>(null)
   const [applyFeedback, setApplyFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
+
+  // Load career goal from state on mount
+  useEffect(() => {
+    if (state.careerGoal) {
+      setCareerGoalLocal(state.careerGoal)
+    }
+  }, [state.careerGoal])
+
+  // Save career goal to state when changed
+  const setCareerGoal = (goal: string | null) => {
+    setCareerGoalLocal(goal)
+    dispatch({ type: 'SET_STATE', payload: { careerGoal: goal } })
+  }
+
+  // Navigation handlers for requirements
+  const handleRequirementClick = (requirement: { label: string; required: string }) => {
+    if (requirement.label === 'Education' || requirement.label === 'Certification') {
+      // Navigate to Academy tab with specific course/certification
+      dispatch({ 
+        type: 'SET_STATE', 
+        payload: { 
+          activeTab: 'Academy',
+          activeEdu: requirement.required
+        } 
+      })
+    } else if (requirement.label.startsWith('Transit')) {
+      // Navigate to Transit tab (handle "Transit (Lv. X)" format)
+      dispatch({ type: 'SET_STATE', payload: { activeTab: 'Transit' } })
+    }
+    // Experience stays on Careers tab
+  }
 
   useEffect(() => {
     if (!navigationRequest?.view) return
@@ -477,7 +514,9 @@ export default function Careers({ navigationRequest }: { navigationRequest?: Car
     })
   }, [recommendations, selectedCategory, selectedSubcategory])
 
-  const goalJob = useMemo(() => (jobBoard as Job[]).find(j => j.title === goalJobTitle) ?? null, [goalJobTitle, jobBoard])
+  // Variables below are no longer used since Career Path Planner view was removed
+  /*
+  const goalJob = useMemo(() => (jobBoard as Job[]).find(j => j.title === careerGoal) ?? null, [careerGoal, jobBoard])
   const eduChain = useMemo(() => buildPrereqChain(goalJob?.req ?? null, academyCourses as any[]), [goalJob, academyCourses])
   const certChain = useMemo(() => buildPrereqChain(goalJob?.certReq ?? null, academyCourses as any[]), [goalJob, academyCourses])
   const progressionTracks = useMemo(() => {
@@ -505,6 +544,57 @@ export default function Careers({ navigationRequest }: { navigationRequest?: Car
       }))
       .sort((a, b) => a.groupName.localeCompare(b.groupName))
   }, [jobBoard, selectedCategory, selectedSubcategory]) as ProgressTrack[]
+  */
+
+  // Helper function to calculate goal progress
+  const goalJobData = useMemo(() => {
+    if (!careerGoal) return null
+    const goal = (jobBoard as Job[]).find(j => j.title === careerGoal)
+    if (!goal) return null
+    
+    const eligibility = getJobEligibility(state, goal)
+    
+    // Build requirement checklist
+    const requirements = [
+      {
+        label: 'Education',
+        required: goal.req,
+        met: !goal.req || state.credentials.includes(goal.req),
+        inProgress: state.activeEdu === goal.req
+      },
+      {
+        label: 'Certification',
+        required: goal.certReq,
+        met: !goal.certReq || state.credentials.includes(goal.certReq),
+        inProgress: state.activeEdu === goal.certReq
+      },
+      {
+        label: `Transit (Lv. ${goal.tReq})`,
+        required: `Level ${goal.tReq}`,
+        met: state.transit.level >= goal.tReq,
+        inProgress: false
+      }
+    ]
+    
+    if (goal.expReq) {
+      requirements.push({
+        label: 'Experience',
+        required: `${goal.expReq.minMonths}mo as ${goal.expReq.roles.join('/')}`,
+        met: eligibility.experienceMet,
+        inProgress: false
+      })
+    }
+    
+    const metCount = requirements.filter(r => r.met).length
+    const inProgressCount = requirements.filter(r => r.inProgress && !r.met).length
+    
+    return {
+      job: goal,
+      eligibility,
+      requirements,
+      progress: { met: metCount, inProgress: inProgressCount, total: requirements.length }
+    }
+  }, [careerGoal, jobBoard, state, getJobEligibility])
 
   return (
     <div>
@@ -583,6 +673,76 @@ export default function Careers({ navigationRequest }: { navigationRequest?: Car
         </div>
       </div>
 
+      {/* Career Goal Tracker - Immediately After Current Position */}
+      {goalJobData && (
+        <div className="glass p-4 sm:p-6 mb-6 border-l-4 border-amber-500">
+          <div className="flex flex-col sm:flex-row justify-between items-start gap-3">
+            <div>
+              <h3 className="font-bold text-lg text-slate-900 mb-1">Career Goal</h3>
+              <p className="text-2xl font-bold text-amber-600 mb-2">{goalJobData.job.title}</p>
+              <div className="text-sm text-slate-600 space-y-1">
+                <p>💰 Target Salary: <span className="font-bold">${Math.round(goalJobData.job.base * state.city.p * 0.8).toLocaleString()}/mo</span></p>
+                <p>📊 Status: <span className={`font-bold ${goalJobData.eligibility.canApply ? 'text-emerald-600' : 'text-amber-600'}`}>{goalJobData.eligibility.canApply ? '✓ Eligible Now!' : goalJobData.progress.met + '/' + goalJobData.progress.total + ' requirements met'}</span></p>
+              </div>
+            </div>
+            <button
+              onClick={() => setCareerGoal(null)}
+              className="w-full sm:w-auto py-3 px-5 sm:px-6 bg-slate-900 text-white rounded-lg font-bold hover:bg-slate-800 transition-colors"
+            >
+              Change Goal
+            </button>
+          </div>
+
+          {/* Requirements Progress */}
+          <div className="mt-4 p-4 bg-slate-50 rounded-lg">
+            <p className="text-xs font-bold uppercase text-slate-500 mb-3">Requirements Progress</p>
+            <div className="space-y-2">
+              {goalJobData.requirements.map((req) => (
+                <button
+                  key={req.label}
+                  onClick={() => handleRequirementClick(req)}
+                  className="w-full text-left flex items-center justify-between text-sm p-2 rounded hover:bg-white transition-colors cursor-pointer group"
+                >
+                  <span className="text-slate-800 flex-1">
+                    <span className={`font-bold mr-2 ${req.met ? 'text-emerald-600' : req.inProgress ? 'text-amber-600' : 'text-slate-400'}`}>
+                      {req.met ? '✓' : req.inProgress ? '⏳' : '○'}
+                    </span>
+                    <span className="group-hover:underline">{req.label}</span>
+                  </span>
+                  <span className="text-xs text-slate-600 ml-2">{req.required}</span>
+                  {(req.label === 'Education' || req.label === 'Certification' || req.label === 'Transit') && (
+                    <span className="text-xs text-slate-400 ml-2">→</span>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Set Goal Prompt - Shows when no goal selected */}
+      {!goalJobData && (
+        <div className="glass p-4 sm:p-6 mb-6 border-l-4 border-slate-300">
+          <div className="text-center">
+            <p className="text-4xl mb-3">🎯</p>
+            <h3 className="font-bold text-lg text-slate-900 mb-2">Set a Career Goal</h3>
+            <p className="text-xs text-slate-600 mb-4">Select a job in your chosen view to track your progress toward it</p>
+            <select
+              value=""
+              onChange={(e) => setCareerGoal(e.target.value)}
+              className="w-full p-2 border rounded-lg text-sm font-semibold text-slate-700"
+            >
+              <option value="">Choose a target job...</option>
+              {[...jobBoard].sort((a: Job, b: Job) => a.title.localeCompare(b.title)).map((j: Job) => (
+                <option key={j.title} value={j.title}>
+                  {j.title} · ${Math.round(j.base * state.city.p * 0.8).toLocaleString()}/mo
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
+
       {/* View Toggle */}
       <div className="mb-6 flex gap-2 sm:gap-3 border-b border-slate-300 overflow-x-auto mobile-sticky-strip sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-0">
         <button
@@ -605,19 +765,9 @@ export default function Careers({ navigationRequest }: { navigationRequest?: Car
         >
           💼 All Jobs
         </button>
-        <button
-          onClick={() => setView('tree')}
-          className={`shrink-0 py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-sm border-b-2 transition-colors ${
-            view === 'tree'
-              ? 'border-slate-900 text-slate-900'
-              : 'border-transparent text-slate-500 hover:text-slate-700'
-          }`}
-        >
-          🗺️ Career Path
-        </button>
       </div>
 
-      {/* Recommended Jobs View */}
+        {/* Main Content */}
       {view === 'recommended' && (
         <>
           <div className="mb-4 flex flex-wrap items-center gap-2 sm:gap-3 mobile-sticky-strip sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-0">
@@ -1030,236 +1180,6 @@ export default function Careers({ navigationRequest }: { navigationRequest?: Car
             )}
           </div>
         </>
-      )}
-
-      {/* Career Path Planner */}
-      {view === 'tree' && (
-        <div className="space-y-6">
-          <div className="glass p-6">
-            <h3 className="font-bold text-xl mb-2">🗺️ Career Path Planner</h3>
-            <p className="text-sm text-slate-600 mb-4">Select any job to see the full roadmap — education prerequisites, certification chains, transit level, and experience requirements.</p>
-            <select
-              value={goalJobTitle}
-              onChange={e => setGoalJobTitle(e.target.value)}
-              className="w-full p-3 border rounded-xl font-bold text-slate-800 bg-white"
-            >
-              <option value="">— Select a target job —</option>
-              {[...jobBoard].sort((a: Job, b: Job) => a.title.localeCompare(b.title)).map((j: Job) => (
-                <option key={j.title} value={j.title}>{j.title} · ${Math.round(j.base * state.city.p * 0.8).toLocaleString()}/mo</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="glass p-6">
-            <h3 className="font-bold text-xl mb-2">🌳 Career Track Progression Tree</h3>
-            <p className="text-sm text-slate-600 mb-4">Use filters to inspect progression within each track and focus area at a glance.</p>
-
-            <div className="mb-4 flex flex-wrap items-center gap-2 sm:gap-3">
-              <label className="text-sm font-bold text-slate-500">Track:</label>
-              <select
-                value={selectedCategory}
-                onChange={e => {
-                  setSelectedCategory(e.target.value)
-                  setSelectedSubcategory('all')
-                }}
-                className="p-2 border rounded"
-              >
-                <option value="all">All Tracks</option>
-                {categoryOptions.map(cat => (
-                  <option key={cat} value={cat}>{cat}</option>
-                ))}
-              </select>
-
-              <label className="text-sm font-bold text-slate-500">Focus:</label>
-              <select
-                value={selectedSubcategory}
-                onChange={e => setSelectedSubcategory(e.target.value)}
-                disabled={selectedCategory === 'all'}
-                className="p-2 border rounded"
-              >
-                <option value="all">All Focus Areas</option>
-                {subcategoryOptions.map(sub => (
-                  <option key={sub} value={sub}>{sub}</option>
-                ))}
-              </select>
-            </div>
-
-            {progressionTracks.length === 0 ? (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
-                No progression tracks found for this filter.
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {progressionTracks.map((track) => (
-                  <div key={track.groupName} className="rounded-xl border border-slate-200 bg-white p-4">
-                    <div className="flex items-center justify-between mb-3">
-                      <p className="font-bold text-slate-900">{track.groupName}</p>
-                      <span className="text-xs font-bold text-slate-500 uppercase">{track.jobs.length} steps</span>
-                    </div>
-
-                    <div className="flex flex-wrap items-stretch gap-2">
-                      {track.jobs.map((job, index) => {
-                        const eligibility = getJobEligibility(state, job)
-                        const isCurrent = state.job?.title === job.title
-                        const statusClass = isCurrent
-                          ? 'border-emerald-500 bg-emerald-50'
-                          : eligibility.canApply
-                            ? 'border-blue-300 bg-blue-50'
-                            : 'border-slate-300 bg-slate-50'
-                        const statusText = isCurrent ? 'Current' : (eligibility.canApply ? 'Eligible' : 'Locked')
-
-                        return (
-                          <div key={job.title} className="flex items-center gap-2">
-                            <div className={`min-w-[180px] max-w-[220px] rounded-lg border p-3 ${statusClass}`}>
-                              <p className="font-bold text-sm text-slate-900">{job.title}</p>
-                              <p className="text-xs font-bold text-emerald-700 mt-0.5">${Math.round(job.base * state.city.p * 0.8).toLocaleString()}/mo</p>
-                              <div className="mt-2 space-y-1 text-[11px] text-slate-600">
-                                <p>Edu: {job.req || 'None'}</p>
-                                <p>Cert: {job.certReq || 'None'}</p>
-                                <p>Transit: L{job.tReq}</p>
-                                {job.expReq && <p>Exp: {job.expReq.minMonths}mo in {job.expReq.roles.join(' or ')}</p>}
-                              </div>
-                              <p className="mt-2 text-[11px] font-bold text-slate-700">{statusText}</p>
-                            </div>
-                            {index < track.jobs.length - 1 && (
-                              <span className="text-slate-400 font-bold text-lg">→</span>
-                            )}
-                          </div>
-                        )
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {!goalJob && (
-            <div className="glass p-12 text-center">
-              <p className="text-5xl mb-4">🗺️</p>
-              <p className="font-bold text-xl text-slate-700">Pick a destination</p>
-              <p className="text-sm text-slate-500 mt-2">Choose a target job above to see exactly what you need to get there.</p>
-            </div>
-          )}
-
-          {goalJob && (() => {
-            const eligibility = getJobEligibility(state, goalJob)
-            const allNeeded = [...eduChain, ...certChain].filter((c: any) => !state.credentials.includes(c.n) && state.activeEdu !== c.n)
-            const totalMonths = allNeeded.reduce((s: number, c: any) => s + c.m, 0)
-            const totalCost = allNeeded.reduce((s: number, c: any) => s + c.c * c.m, 0)
-            return (
-              <div className="space-y-4">
-                {/* Target job header */}
-                <div className={`glass p-6 border-l-4 ${eligibility.canApply ? 'border-emerald-500' : 'border-amber-500'}`}>
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <p className="text-xs font-bold uppercase text-slate-500 mb-1">Target Position</p>
-                      <h3 className="text-2xl font-bold text-slate-900">{goalJob.title}</h3>
-                      <p className="text-emerald-600 font-bold text-lg">${Math.round(goalJob.base * state.city.p * 0.8).toLocaleString()}/mo net</p>
-                    </div>
-                    <span className={`px-4 py-2 rounded-full font-bold text-sm ${eligibility.canApply ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
-                      {eligibility.canApply ? '✓ Eligible Now' : '⚠ Not Yet Eligible'}
-                    </span>
-                  </div>
-                  {allNeeded.length > 0 && (
-                    <div className="mt-4 pt-4 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-                      <div><p className="text-xs text-slate-500">Credentials Still Needed</p><p className="text-2xl font-bold text-rose-600">{allNeeded.length}</p></div>
-                      <div><p className="text-xs text-slate-500">Time to Complete</p><p className="text-2xl font-bold text-slate-900">{totalMonths} mo</p></div>
-                      <div><p className="text-xs text-slate-500">Total Cost</p><p className="text-2xl font-bold text-rose-600">${totalCost.toLocaleString()}</p></div>
-                    </div>
-                  )}
-                  {allNeeded.length === 0 && (eduChain.length > 0 || certChain.length > 0) && (
-                    <p className="mt-3 text-sm font-bold text-emerald-600">✓ All credential requirements met!</p>
-                  )}
-                </div>
-
-                {/* Education path */}
-                <div className="glass p-6">
-                  <p className="text-xs font-bold uppercase text-slate-500 mb-4">📚 Education Requirement</p>
-                  {eduChain.length === 0 ? (
-                    <p className="text-sm font-bold text-emerald-600">✓ No education required</p>
-                  ) : (
-                    <div className="flex flex-wrap items-center gap-2">
-                      {eduChain.map((course: any, i: number) => {
-                        const owned = state.credentials.includes(course.n)
-                        const inProgress = state.activeEdu === course.n
-                        return (
-                          <div key={course.n} className="flex items-center gap-2">
-                            <div className={`rounded-xl px-3 sm:px-4 py-3 border-2 min-w-[120px] sm:min-w-[130px] ${owned ? 'bg-emerald-50 border-emerald-400' : inProgress ? 'bg-amber-50 border-amber-400' : 'bg-slate-50 border-slate-300'}`}>
-                              <div className="text-sm font-bold text-slate-900">{course.icon} {course.n}</div>
-                              <div className="text-[10px] text-slate-500 mt-0.5">{course.m} mo · ${course.c}/mo</div>
-                              <div className={`text-[10px] font-bold mt-1 ${owned ? 'text-emerald-600' : inProgress ? 'text-amber-600' : 'text-rose-600'}`}>
-                                {owned ? '✓ Owned' : inProgress ? '⏳ In Progress' : '✗ Needed'}
-                              </div>
-                            </div>
-                            {i < eduChain.length - 1 && <span className="text-slate-400 text-xl font-bold">→</span>}
-                          </div>
-                        )
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* Cert path */}
-                <div className="glass p-6">
-                  <p className="text-xs font-bold uppercase text-slate-500 mb-4">🏅 Certificate Requirement</p>
-                  {certChain.length === 0 ? (
-                    <p className="text-sm font-bold text-emerald-600">✓ No certificate required</p>
-                  ) : (
-                    <div className="flex flex-wrap items-center gap-2">
-                      {certChain.map((course: any, i: number) => {
-                        const owned = state.credentials.includes(course.n)
-                        const inProgress = state.activeEdu === course.n
-                        return (
-                          <div key={course.n} className="flex items-center gap-2">
-                            <div className={`rounded-xl px-3 sm:px-4 py-3 border-2 min-w-[120px] sm:min-w-[130px] ${owned ? 'bg-emerald-50 border-emerald-400' : inProgress ? 'bg-amber-50 border-amber-400' : 'bg-slate-50 border-slate-300'}`}>
-                              <div className="text-sm font-bold text-slate-900">{course.icon} {course.n}</div>
-                              <div className="text-[10px] text-slate-500 mt-0.5">{course.m} mo · ${course.c}/mo</div>
-                              <div className={`text-[10px] font-bold mt-1 ${owned ? 'text-emerald-600' : inProgress ? 'text-amber-600' : 'text-rose-600'}`}>
-                                {owned ? '✓ Owned' : inProgress ? '⏳ In Progress' : '✗ Needed'}
-                              </div>
-                            </div>
-                            {i < certChain.length - 1 && <span className="text-slate-400 text-xl font-bold">→</span>}
-                          </div>
-                        )
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* Transit + Feeder Role */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="glass p-6">
-                    <p className="text-xs font-bold uppercase text-slate-500 mb-3">🚌 Transit Requirement</p>
-                    <div className={`rounded-xl px-4 py-3 border-2 ${state.transit.level >= goalJob.tReq ? 'bg-emerald-50 border-emerald-400' : 'bg-rose-50 border-rose-300'}`}>
-                      <p className="font-bold">Level {goalJob.tReq} required</p>
-                      <p className="text-xs text-slate-500 mt-1">Current: Level {state.transit.level}</p>
-                      <p className={`text-xs font-bold mt-1 ${state.transit.level >= goalJob.tReq ? 'text-emerald-600' : 'text-rose-600'}`}>
-                        {state.transit.level >= goalJob.tReq ? '✓ Met' : `✗ Need ${goalJob.tReq - state.transit.level} more level(s)`}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="glass p-6">
-                    <p className="text-xs font-bold uppercase text-slate-500 mb-3">💼 Experience Requirement</p>
-                    {!goalJob.expReq ? (
-                      <div className="rounded-xl px-4 py-3 border-2 bg-emerald-50 border-emerald-400">
-                        <p className="font-bold text-emerald-700">✓ No feeder role required</p>
-                      </div>
-                    ) : (
-                      <div className={`rounded-xl px-4 py-3 border-2 ${eligibility.experienceMet ? 'bg-emerald-50 border-emerald-400' : 'bg-amber-50 border-amber-300'}`}>
-                        <p className="font-bold">{goalJob.expReq.roles.join(' or ')}</p>
-                        <p className="text-xs text-slate-500 mt-1">{goalJob.expReq.minMonths} months required</p>
-                        <p className={`text-xs font-bold mt-1 ${eligibility.experienceMet ? 'text-emerald-600' : 'text-amber-600'}`}>
-                          {eligibility.experienceMet ? '✓ Met' : '⏳ Gain experience first'}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )
-          })()}
-        </div>
       )}
 
       {/* Negotiation Modal */}
