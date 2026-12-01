@@ -21,6 +21,9 @@ function formatCompactCurrency(value: number) {
   return full
 }
 
+// Temporarily hidden; withdrawals happen in the end-of-month reconciliation popup
+const SHOW_MANUAL_WITHDRAWAL = false
+
 export default function Bank() {
   const { state, dispatch } = useGame()
   const [withdrawAmount, setWithdrawAmount] = useState('')
@@ -150,6 +153,7 @@ export default function Bank() {
             <p title={Number(state.check || 0).toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 })} className="block text-[clamp(1rem,2.5vw,1.45rem)] font-bold text-slate-800 tabular-nums whitespace-nowrap overflow-hidden text-ellipsis">{formatCompactCurrency(Number(state.check || 0))}</p>
           </div>
         </div>
+        {SHOW_MANUAL_WITHDRAWAL && (
         <div className="flex gap-3 items-start">
           <div className="flex-1">
             <label className="block text-xs font-bold text-slate-600 mb-1">Amount to Withdraw</label>
@@ -170,9 +174,10 @@ export default function Bank() {
             Withdraw
           </button>
         </div>
+        )}
         {withdrawError && <p className="mt-2 text-sm text-rose-600 font-semibold">{withdrawError}</p>}
         {withdrawSuccess && <p className="mt-2 text-sm text-emerald-600 font-semibold">✓ {withdrawSuccess}</p>}
-        <p className="mt-3 text-xs text-slate-400">Transfers funds from your savings account into checking immediately.</p>
+        <p className="mt-3 text-xs text-slate-400">{SHOW_MANUAL_WITHDRAWAL ? 'Transfers funds from your savings account into checking immediately.' : 'Savings withdrawals are made during the end-of-month reconciliation.'}</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

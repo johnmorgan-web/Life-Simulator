@@ -2231,7 +2231,8 @@ function LoadedGameProvider({ children, initialGameState, reloadCatalogs }: { ch
 			}
 		}
 		case 'PROCESS_MONTH': {
-			const { paySave = 0, payDebt = 0, skippedPayment = false, extraMortgagePayment = 0 } = action.payload
+			const { paySave = 0, payDebt = 0, skippedPayment = false, extraMortgagePayment = 0, withdrawSave = 0 } = action.payload
+			const appliedWithdrawal = Math.min(Math.max(0, Number(state.savings || 0)), Math.max(0, Number(withdrawSave || 0)))
 			const requestedDebtPayment = Math.max(0, Number(payDebt || 0))
 			const appliedDebtPayment = Math.min(Math.max(0, Number(state.debt || 0)), requestedDebtPayment)
 			const nextMonth = state.month === 12 ? 1 : state.month + 1
@@ -2317,7 +2318,7 @@ function LoadedGameProvider({ children, initialGameState, reloadCatalogs }: { ch
 			}
 
 			// Ledger rows already include vehicle-related monthly costs. Subtract only explicit settlement transfers here.
-			const check = fix(state.check - (paySave + payDebt))
+			const check = fix(state.check + appliedWithdrawal - (paySave + payDebt))
 			const monthlyGasPaid = sumLedgerAmounts(state.ledger, (desc) => desc.includes('Gas'))
 			const monthlyUtilitiesPaid = sumLedgerAmounts(state.ledger, (desc) => desc.includes('Utilities & Phone/Internet'))
 			const monthlyLuxuryEventSpend = sumLedgerAmounts(state.ledger, (desc) => desc === 'Entertainment' || desc === 'Subscription Entertainment')
@@ -2488,7 +2489,7 @@ function LoadedGameProvider({ children, initialGameState, reloadCatalogs }: { ch
 			}
 
 			// Apply monthly interest on debt with dynamic APR based on credit score
-			let saveBefore = state.savings + paySave
+			let saveBefore = state.savings + paySave - appliedWithdrawal
 			if (newDebt > 0) {
 				const dynamicAPR = calculateDynamicAPR(credit)
 				const monthlyDebtInterest = fix(newDebt * (dynamicAPR / 12))
@@ -3985,7 +3986,8 @@ function LoadedGameProvider({ children, initialGameState, reloadCatalogs }: { ch
 		dispatch({ type: 'CHECK_ROW', payload: { id, done, newCheck, expectedCheck } })
 	}
 
-	function processMonth(paySave = 0, payDebt = 0, skippedPayment = false, payMortgage = 0) {
+	function processMonth(paySave = 0, payDebt = 0, skippedPayment = false, payMortgage = 0, withdrawSave = 0) {
+		const safeWithdrawSave = Math.max(0, Number(withdrawSave || 0))
 		const safePaySave = Math.max(0, Number(paySave || 0))
 		const safePayDebt = Math.min(Math.max(0, Number(state.debt || 0)), Math.max(0, Number(payDebt || 0)))
 		const safePayMortgage = Math.max(0, Number(payMortgage || 0))
@@ -4023,6 +4025,7 @@ function LoadedGameProvider({ children, initialGameState, reloadCatalogs }: { ch
 					payDebt: safePayDebt,
 					skippedPayment,
 					extraMortgagePayment: safePayMortgage,
+					withdrawSave: safeWithdrawSave,
 					stockMarketOverride: serverStock,
 				},
 			})
