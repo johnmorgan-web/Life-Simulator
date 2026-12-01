@@ -104,79 +104,92 @@ export class LedgerService {
     const salary = Math.max(0, Number(monthlyNetSalary || 0));
     const pickLine = (options: string[]) => options[Math.max(0, rotationIndex % options.length)] || options[0] || '';
 
-    if (salary < 3000) {
+    if (salary < 1500) {
       return {
-        building: 'Self-Storage Facility (80 Units)',
+        building: 'Storage Unit',
         spaceLine: pickLine([
-          'Space check: about 90 square feet. It is a compact setup with just enough room for you, a snack shelf, and a chair that acts like it pays rent too.',
-          'Space check: about 90 square feet. If you spin around too fast, you have basically completed a full house tour.',
-          'Space check: about 90 square feet. Your bed and your snack zone are such close neighbors they should probably share a mailbox.',
-          'Space check: about 90 square feet. It is small, tidy, and only one dramatic backpack drop away from feeling full.',
-          'Space check: about 90 square feet. You can reach half your important stuff without even standing up, which is honestly elite efficiency.',
+          'Space check: about 100 square feet. It is a compact setup with just enough room for you, a snack shelf, and a chair that acts like it pays rent too.',
+          'Space check: about 100 square feet. If you spin around too fast, you have basically completed a full house tour.',
+          'Space check: about 100 square feet. Your bed and your snack zone are such close neighbors they should probably share a mailbox.',
+          'Space check: about 100 square feet. It is small, tidy, and only one dramatic backpack drop away from feeling full.',
+          'Space check: about 100 square feet. You can reach half your important stuff without even standing up, which is honestly elite efficiency.',
         ]),
       };
     }
 
-    if (salary < 4000) {
+    if (salary < 4500) {
       return {
-        building: 'RV Park (40 Pads)',
+        building: 'RV',
         spaceLine: pickLine([
-          'Space check: about 220 square feet inside. You can stretch out a little, but your socks may still wander into the kitchen before you do.',
-          'Space check: about 220 square feet inside. It feels like a rolling clubhouse where every step has an opinion.',
-          'Space check: about 220 square feet inside. Cozy is the theme, and the furniture definitely knows each other by name.',
-          'Space check: about 220 square feet inside. You have enough room to relax, but not enough room to forget where the fridge is.',
-          'Space check: about 220 square feet inside. It is snug, clever, and one open cabinet away from a head bonk adventure.',
+          'Space check: about 280 square feet. It is mobile living at its finest, cozy enough to feel homey yet small enough to heat with your own body warmth.',
+          'Space check: about 280 square feet. You have a kitchen, a bed, and a view that changes depending on where you parked last night.',
+          'Space check: about 280 square feet. The shower and kitchen are closer than friends at a concert, but at least you are always prepared for unexpected road trips.',
+          'Space check: about 280 square feet. Everything folds, slides, or hides, making you feel like you live in a very clever puzzle box.',
+          'Space check: about 280 square feet. You are technically homeless, but also technically ready to live anywhere on a moment\'s notice.',
         ]),
       };
     }
 
     if (salary < 6000) {
       return {
-        building: 'Single Condo',
+        building: 'Studio Apartment',
         spaceLine: pickLine([
-          'Space check: about 650 square feet. There is enough room for a couch, a bed, and exactly one dramatic superhero landing at a time.',
-          'Space check: about 650 square feet. This is the kind of place where your living room can finally stop borrowing space from your imagination.',
-          'Space check: about 650 square feet. You can host a friend, a pizza, and a movie night without needing traffic control.',
-          'Space check: about 650 square feet. It feels properly grown-up, but still small enough to vacuum without needing a strategy meeting.',
-          'Space check: about 650 square feet. There is room to breathe, decorate, and pretend your laundry pile is modern art.',
+          'Space check: about 350 square feet. You can stretch out a little, and your socks only occasionally wander into the kitchen.',
+          'Space check: about 350 square feet. It feels like a proper living space where your living room can finally have its own identity.',
+          'Space check: about 350 square feet. You can host a friend without them having to sit on your bed.',
+          'Space check: about 350 square feet. It feels properly grown-up, and you have enough room to actually cook without acrobatics.',
+          'Space check: about 350 square feet. There is room to breathe, decorate, and pretend your laundry pile is modern art.',
         ]),
       };
     }
 
-    if (salary < 10000) {
+    if (salary < 8000) {
       return {
-        building: 'Garden 12-Unit',
+        building: 'Townhouse',
         spaceLine: pickLine([
-          'Space check: about 950 square feet. Big enough for real breathing room, plus a quick sprint to the kitchen that absolutely counts as cardio.',
-          'Space check: about 950 square feet. You have enough space for actual zones now, like relaxing here and pretending to be productive over there.',
-          'Space check: about 950 square feet. This place has enough room for a full couch, a table, and at least one unnecessary but joyful plant.',
-          'Space check: about 950 square feet. It feels roomy enough that losing your phone becomes a tiny mystery instead of an immediate event.',
-          'Space check: about 950 square feet. There is enough elbow room here that your leftovers can have their own shelf with confidence.',
+          'Space check: about 1,200 square feet. There is room for a living area, a kitchen, and even a small dining space.',
+          'Space check: about 1,200 square feet. This is the kind of place where your living room can finally stop borrowing space from your imagination.',
+          'Space check: about 1,200 square feet. You can host a friend, a pizza party, and a movie night with actual comfort.',
+          'Space check: about 1,200 square feet. It feels properly grown-up, with enough space to have a bedroom that is not your entire home.',
+          'Space check: about 1,200 square feet. There is room to breathe, decorate, and actually have separate zones for different activities.',
         ]),
       };
     }
 
-    if (salary < 15000) {
+    if (salary < 12000) {
       return {
-        building: 'Office Building (20 Suites)',
+        building: 'Single-Family Home',
         spaceLine: pickLine([
-          'Space check: about 1,400 square feet. There is enough room to misplace your backpack, start a search mission, and rediscover it like buried treasure.',
-          'Space check: about 1,400 square feet. This place is spacious enough that walking to the other side can feel like a very tiny field trip.',
-          'Space check: about 1,400 square feet. You officially have enough room to own furniture just because it looks impressive.',
-          'Space check: about 1,400 square feet. There is so much space here that your snack break could happen in a completely different corner of the map.',
-          'Space check: about 1,400 square feet. At this size, even your echo sounds organized and well prepared.',
+          'Space check: about 1,600 square feet. Big enough for real breathing room, with multiple bedrooms and a proper backyard.',
+          'Space check: about 1,600 square feet. You have enough space for actual zones now, like a living area, dining area, and bedrooms.',
+          'Space check: about 1,600 square feet. This place has enough room for a full couch, real furniture, and even a backyard.',
+          'Space check: about 1,600 square feet. It feels roomy enough that you can actually have guests over without feeling cramped.',
+          'Space check: about 1,600 square feet. There is enough elbow room here that your hobbies finally have dedicated space.',
+        ]),
+      };
+    }
+
+    if (salary < 18000) {
+      return {
+        building: 'Luxury Condo',
+        spaceLine: pickLine([
+          'Space check: about 2,000 square feet. There is enough room for a spacious master suite, multiple rooms, and high-end finishes.',
+          'Space check: about 2,000 square feet. This place is luxurious enough that walking to the other side does not feel like a commute.',
+          'Space check: about 2,000 square feet. You officially have enough room for luxury appliances and designer furniture.',
+          'Space check: about 2,000 square feet. There is so much space here that you can have a home office and entertainment zone.',
+          'Space check: about 2,000 square feet. At this size, your space feels elegant, organized, and genuinely impressive.',
         ]),
       };
     }
 
     return {
-      building: 'Distribution Warehouse',
+      building: 'Estate Mansion',
       spaceLine: pickLine([
-        'Space check: about 3,200 square feet. If you say hello in here, the echo might reply with a full speech before your friend answers.',
-        'Space check: about 3,200 square feet. This is less apartment and more indoor kingdom with suspiciously excellent acoustics.',
-        'Space check: about 3,200 square feet. You could probably do laps in here and accidentally invent a new sport.',
-        'Space check: about 3,200 square feet. There is enough room for giant dreams, giant furniture, and at least one chair nobody is allowed to sit in.',
-        'Space check: about 3,200 square feet. If you drop a sock in one corner, it may begin a whole new life before you find it again.',
+        'Space check: about 4,500 square feet. If you say hello in here, the echo might reply with a full speech before your friend answers.',
+        'Space check: about 4,500 square feet. This is less apartment and more indoor kingdom with suspiciously excellent acoustics.',
+        'Space check: about 4,500 square feet. You could probably do laps in here and accidentally invent a new sport.',
+        'Space check: about 4,500 square feet. There is enough room for grand dreams, grand furniture, and multiple rooms for different purposes.',
+        'Space check: about 4,500 square feet. If you drop a sock in one corner, it may begin a whole new life before you find it again.',
       ]),
     };
   }
@@ -457,7 +470,7 @@ export class LedgerService {
     }
 
     // Utilities & Phone
-    const utilitiesBase = fix(housingPaymentForUtilities * 0.12);
+    const utilitiesBase = fix(housingPaymentForUtilities * 0.05);
     const utilities = this.utils.variableCost(
       utilitiesBase,
       state.month,
@@ -484,7 +497,7 @@ export class LedgerService {
 
     // Food
     if (!state.luxuryServices?.chef) {
-      const foodPercentOfNetSalary = 0.14;
+      const foodPercentOfNetSalary = 0.10;
       const salaryBasedFoodBase = fix(netSalary * foodPercentOfNetSalary);
       const minimumFoodBase = Number(gameValues.FoodCostPercentOfSalary || 120);
       const maximumFoodBase = fix(netSalary * 0.32);
