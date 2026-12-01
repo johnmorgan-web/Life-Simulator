@@ -182,7 +182,7 @@ function InnerApp({ tab, setTab }: { tab: string; setTab: (t: string) => void })
   const { state, dispatch, processMonth, openSettlement, acceptJob, gameValues, vehicleDatabase, academyCourses, ledgerEventNotifications, dequeueLedgerEventNotification, jobOpportunityNotifications, dequeueJobOpportunityNotification } = useGame()
   const activeTheme = cosmeticThemes[state.activeTheme || 'default'] || cosmeticThemes.default
   const [careerNavigationRequest, setCareerNavigationRequest] = useState<CareerNavigationRequest | null>(null)
-  const [pendingPayments, setPendingPayments] = useState<{ savings: number; debt: number; skipped: boolean; extraMortgage: number } | null>(null)
+  const [pendingPayments, setPendingPayments] = useState<{ savings: number; debt: number; skipped: boolean; extraMortgage: number; withdraw: number } | null>(null)
   const [extraMortgageDraft, setExtraMortgageDraft] = useState(0)
   const [showAutoLoanConfirm, setShowAutoLoanConfirm] = useState(false)
   const [showSkipPaymentConfirm, setShowSkipPaymentConfirm] = useState(false)
@@ -319,8 +319,9 @@ function InnerApp({ tab, setTab }: { tab: string; setTab: (t: string) => void })
     const savings = parseFloat((document.getElementById('pay-save') as HTMLInputElement).value) || 0
     const debtPayment = parseFloat((document.getElementById('pay-debt') as HTMLInputElement)?.value) || 0
     const extraMortgage = parseFloat((document.getElementById('pay-mortgage') as HTMLInputElement)?.value) || 0
+    const withdraw = parseFloat((document.getElementById('withdraw-save') as HTMLInputElement)?.value) || 0
     const currentDebt = Math.max(0, Number(state.debt || 0))
-    const totalPayment = savings + debtPayment + extraMortgage
+    const totalPayment = savings + debtPayment + extraMortgage - withdraw
 
     if (debtPayment > currentDebt) {
       setPaymentInputWarning('Debt payment cannot exceed your remaining debt balance.')
@@ -332,8 +333,17 @@ function InnerApp({ tab, setTab }: { tab: string; setTab: (t: string) => void })
       return
     }
 
+    if (withdraw < 0 || withdraw > Math.max(0, Number(state.savings || 0))) {
+      setPaymentInputWarning('Savings withdrawal cannot exceed your savings balance.')
+      return
+    }
+    if (withdraw > 0 && savings > 0) {
+      setPaymentInputWarning('Choose either a transfer to savings or a withdrawal from savings, not both.')
+      return
+    }
+
     // Validate that payments won't cause negative balance
-    if (!validatePaymentInput(savings, debtPayment, extraMortgage)) {
+    if (!validatePaymentInput(savings, debtPayment, extraMortgage, withdraw)) {
       setPaymentInputWarning('Combined savings + debt payment + extra mortgage cannot exceed checking balance.')
       alert(`⚠️ Your combined payments ($${totalPayment.toFixed(2)}) exceed your checking balance ($${state.check.toFixed(2)}).\n\nPlease adjust your payments or use the Skip Payment option if needed.`)
       return
@@ -344,12 +354,12 @@ function InnerApp({ tab, setTab }: { tab: string; setTab: (t: string) => void })
     if (state.check - totalPayment < 0) {
       const loanNeeded = Math.abs(state.check - totalPayment)
       setAutoLoanAmount(loanNeeded)
-      setPendingPayments({ savings, debt: debtPayment, skipped: false, extraMortgage })
-      setMonthPreview(buildMonthPreview(savings, debtPayment, false, loanNeeded))
+      setPendingPayments({ savings, debt: debtPayment, skipped: false, extraMortgage, withdraw })
+      setMonthPreview(buildMonthPreview(savings, debtPayment, false, loanNeeded, withdraw))
       setShowMonthPreview(true)
     } else {
-      setPendingPayments({ savings, debt: debtPayment, skipped: false, extraMortgage })
-      setMonthPreview(buildMonthPreview(savings, debtPayment, false, 0))
+      setPendingPayments({ savings, debt: debtPayment, skipped: false, extraMortgage, withdraw })
+      setMonthPreview(buildMonthPreview(savings, debtPayment, false, 0, withdraw))
       setShowMonthPreview(true)
     }
   }
@@ -380,7 +390,7 @@ function InnerApp({ tab, setTab }: { tab: string; setTab: (t: string) => void })
     return `${years}y ${rem}m`
   }
 
-  const buildMonthPreview = (savings: number, debtPayment: number, skippedPayment: boolean, autoLoanNeeded: number) => {
+  const buildMonthPreview = (savings: number, debtPayment: number, skippedPayment: boolean, autoLoanNeeded: number, withdraw = 0) => {
     const monthlyIncome = Math.round((state.job.base || 0) * (state.city.p || 1) * 0.8)
     const baselineOut = Array.isArray(state.ledger)
       ? state.ledger.reduce((sum: number, row: any) => {
@@ -393,7 +403,7 @@ function InnerApp({ tab, setTab }: { tab: string; setTab: (t: string) => void })
 
     const debtAfterPayment = Math.max(0, Number(state.debt || 0) - (skippedPayment ? 0 : debtPayment))
     const projectedDebtInterest = debtAfterPayment > 0 ? debtAfterPayment * (dynamicAPR / 12) : 0
-    const projectedSavingsBase = Math.max(0, Number(state.savings || 0) + savings)
+    const projectedSavingsBase = Math.max(0, Number(state.savings || 0) + savings - withdraw)
     const projectedSavingsInterest = projectedSavingsBase > 0 ? projectedSavingsBase * (gameValues.hysaAPR / 12) : 0
     const projectedDebtPayoffMonths = estimateDebtPayoffMonths(debtAfterPayment, skippedPayment ? 0 : debtPayment, dynamicAPR)
     const projectedDividendIncome = Math.round(((Array.isArray(state.portfolio) ? state.portfolio : []).reduce((sum: number, holding: any) => {
@@ -448,20 +458,20 @@ function InnerApp({ tab, setTab }: { tab: string; setTab: (t: string) => void })
     }
     setShowMonthPreview(false)
 
-    const totalPayment = pendingPayments.savings + pendingPayments.debt
+    const totalPayment = pendingPayments.savings + pendingPayments.debt - pendingPayments.withdraw
     if (state.check - totalPayment < 0) {
       setAutoLoanAmount(Math.abs(state.check - totalPayment))
       setShowAutoLoanConfirm(true)
       return
     }
 
-    processMonth(pendingPayments.savings, pendingPayments.debt, pendingPayments.skipped, pendingPayments.extraMortgage)
+    processMonth(pendingPayments.savings, pendingPayments.debt, pendingPayments.skipped, pendingPayments.extraMortgage, pendingPayments.withdraw)
     setPendingPayments(null)
   }
 
   const handleConfirmSkipPayment = () => {
     if (pendingPayments) {
-      processMonth(pendingPayments.savings, 0, true, 0)
+      processMonth(pendingPayments.savings, 0, true, 0, pendingPayments.withdraw)
       setShowSkipPaymentConfirm(false)
       setPendingPayments(null)
     }
@@ -469,7 +479,7 @@ function InnerApp({ tab, setTab }: { tab: string; setTab: (t: string) => void })
 
   const handleConfirmAutoLoan = () => {
     if (pendingPayments) {
-      processMonth(pendingPayments.savings, pendingPayments.debt, pendingPayments.skipped, pendingPayments.extraMortgage)
+      processMonth(pendingPayments.savings, pendingPayments.debt, pendingPayments.skipped, pendingPayments.extraMortgage, pendingPayments.withdraw)
       setShowAutoLoanConfirm(false)
       setPendingPayments(null)
       setAutoLoanAmount(0)
@@ -485,10 +495,10 @@ function InnerApp({ tab, setTab }: { tab: string; setTab: (t: string) => void })
   }
 
   // Validate payment input to prevent negative checking balance
-  const validatePaymentInput = (savings: number, debt: number, extraMortgage = 0) => {
+  const validatePaymentInput = (savings: number, debt: number, extraMortgage = 0, withdraw = 0) => {
     if (savings < 0 || debt < 0 || extraMortgage < 0) return false
     if (debt > Math.max(0, Number(state.debt || 0))) return false
-    const totalPayment = savings + debt + extraMortgage
+    const totalPayment = savings + debt + extraMortgage - withdraw
     return state.check - totalPayment >= 0
   }
 
@@ -501,11 +511,12 @@ function InnerApp({ tab, setTab }: { tab: string; setTab: (t: string) => void })
     const savings = parseFloat(savingsEl?.value) || 0
     const debt = parseFloat(debtEl?.value || '0') || 0
     const extraMortgage = parseFloat(mortgageEl?.value || '0') || 0
+    const withdraw = parseFloat((document.getElementById('withdraw-save') as HTMLInputElement | null)?.value || '0') || 0
     setExtraMortgageDraft(extraMortgage)
 
     const debtOverpayment = debt > Math.max(0, Number(state.debt || 0))
     const mortgageOverpayment = extraMortgage > totalMortgageBalance
-    const exceedsChecking = !validatePaymentInput(savings, debt, extraMortgage) && !debtOverpayment && !mortgageOverpayment
+    const exceedsChecking = !validatePaymentInput(savings, debt, extraMortgage, withdraw) && !debtOverpayment && !mortgageOverpayment
 
     savingsEl?.classList.remove('border-rose-500', 'bg-rose-50', 'border-amber-500', 'bg-amber-50')
     debtEl?.classList.remove('border-rose-500', 'bg-rose-50', 'border-amber-500', 'bg-amber-50')
@@ -642,6 +653,18 @@ function InnerApp({ tab, setTab }: { tab: string; setTab: (t: string) => void })
                   id="pay-save"
                   min="0"
                   max={state.check}
+                  onChange={handlePaymentChange}
+                  className="w-full p-4 border rounded-xl font-bold mt-1"
+                  placeholder="0.00"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-slate-400 uppercase">Withdraw from Savings <span className="text-xs text-slate-400">(Available: ${Number(state.savings || 0).toFixed(2)})</span></label>
+                <input
+                  type="number"
+                  id="withdraw-save"
+                  min="0"
+                  max={Number(state.savings || 0)}
                   onChange={handlePaymentChange}
                   className="w-full p-4 border rounded-xl font-bold mt-1"
                   placeholder="0.00"
