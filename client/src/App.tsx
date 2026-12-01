@@ -27,7 +27,7 @@ const ProfileStudio = lazy(() => import('./tabs/ProfileStudio'))
 declare const __APP_VERSION__: string
 
 type CareerNavigationRequest = {
-  view: 'recommended' | 'all' | 'tree'
+  view: 'recommended' | 'all'
   token: number
 }
 
@@ -225,6 +225,26 @@ function InnerApp({ tab, setTab }: { tab: string; setTab: (t: string) => void })
     root.style.setProperty('--glass-border', activeTheme.glassBorder)
     document.body.style.backgroundColor = activeTheme.bg
   }, [activeTheme.accent, activeTheme.bg, activeTheme.gradient, activeTheme.pattern, activeTheme.glassBg, activeTheme.glassBorder])
+
+  // Watch for activeTab state changes and update the UI tab
+  useEffect(() => {
+    const tabMap: Record<string, string> = {
+      'Academy': 'academy',
+      'Transit': 'transit',
+      'Careers': 'careers',
+      'Ledger': 'ledger',
+      'Bank': 'bank',
+      'Lifestyle': 'lifestyle',
+      'Loans': 'loans',
+      'StockMarket': 'stocks',
+      'RealEstate': 'real-estate',
+      'Admin': 'admin',
+    }
+    if (state.activeTab && tabMap[state.activeTab]) {
+      setTab(tabMap[state.activeTab])
+      dispatch({ type: 'SET_STATE', payload: { activeTab: null } })
+    }
+  }, [state.activeTab, dispatch, setTab])
 
   useEffect(() => {
     const queued = Array.isArray(ledgerEventNotifications) ? ledgerEventNotifications : []

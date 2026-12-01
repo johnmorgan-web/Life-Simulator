@@ -173,6 +173,7 @@ export interface GameState {
   lastNegotiationYear?: number | null;
   lastAutoBumpMonth: number;
   lastAutoBumpYear: number;
+  careerGoal?: string | null;
 
   // Education
   activeEdu?: any;
