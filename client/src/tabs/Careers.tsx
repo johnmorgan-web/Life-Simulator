@@ -233,14 +233,14 @@ export default function Careers({ navigationRequest }: { navigationRequest?: Car
   }
 
   // Navigation handlers for requirements
-  const handleRequirementClick = (requirement: { label: string; required: string }) => {
+  const handleRequirementClick = (requirement: { label: string; required?: string | null }) => {
     if (requirement.label === 'Education' || requirement.label === 'Certification') {
       // Navigate to Academy tab with specific course/certification
       dispatch({ 
         type: 'SET_STATE', 
         payload: { 
           activeTab: 'Academy',
-          activeEdu: requirement.required
+          activeEdu: requirement.required ?? null
         } 
       })
     } else if (requirement.label.startsWith('Transit')) {
