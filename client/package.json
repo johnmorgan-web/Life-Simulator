@@ -1,6 +1,6 @@
 {
   "name": "life-simulator",
-  "version": "1.11.8",
+  "version": "1.12.0",
   "private": true,
   "type": "module",
   "scripts": {
