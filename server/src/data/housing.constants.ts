@@ -1,5 +1,33 @@
 const housingModels = [
   { 
+    id: 'storage_unit', 
+    name: 'Storage Unit', 
+    price: 2000, 
+    size: 'tiny', 
+    rooms: 1, 
+    baseUpgrade: 500,
+    visual: `
+    ┌───────┐
+    │░░░░░░░│
+    │░░░░░░░│
+    │░░░░░░░│
+    └───────┘` 
+  },
+  { 
+    id: 'rv', 
+    name: 'RV', 
+    price: 15000, 
+    size: 'tiny-small', 
+    rooms: 1, 
+    baseUpgrade: 2000,
+    visual: `
+    ┌────────────┐
+    │  ⌛        │
+    │  ══════════│
+    │  🚐        │
+    └────────────┘` 
+  },
+  { 
     id: 'studio', 
     name: 'Studio Apartment', 
     price: 25000, 
@@ -13,8 +41,22 @@ const housingModels = [
     └─────┘` 
   },
   { 
+    id: 'townhouse', 
+    name: 'Townhouse', 
+    price: 55000, 
+    size: 'small-medium', 
+    rooms: 2, 
+    baseUpgrade: 10000,
+    visual: `
+    ┌────────┐
+    │ ⌛  ⌛  │
+    │ ══  ══ │
+    │ ⌛  ⌛  │
+    └────────┘` 
+  },
+  { 
     id: 'family', 
-    name: 'Family Home', 
+    name: 'Single-Family Home', 
     price: 85000, 
     size: 'medium', 
     rooms: 3, 
@@ -27,8 +69,22 @@ const housingModels = [
     └──────────┘` 
   },
   { 
+    id: 'condo', 
+    name: 'Luxury Condo', 
+    price: 175000, 
+    size: 'medium-large', 
+    rooms: 4, 
+    baseUpgrade: 25000,
+    visual: `
+    ┌──────────────┐
+    │ ⌛  ⌛  ⌛    │
+    │ ══  ══  ══   │
+    │ ⌛  ⌛  ⌛    │
+    └──────────────┘` 
+  },
+  { 
     id: 'mansion', 
-    name: 'Luxury Mansion', 
+    name: 'Estate Mansion', 
     price: 350000, 
     size: 'large', 
     rooms: 8, 
