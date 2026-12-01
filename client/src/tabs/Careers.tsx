@@ -196,8 +196,91 @@ function getCareerFocusLabel(job: Job) {
   return FOCUS_ALIASES[rawSubcategory] || rawSubcategory
 }
 
+// Calculate time and steps needed to reach a career goal
+function calculatePathToGoal(goalJob: Job, currentState: any, academyCourses: any[]) {
+  const steps: Array<{ step: number; description: string; months: number; item?: string }> = []
+  let totalMonths = 0
+  
+  // Step 1: Education requirement
+  if (goalJob.req && !currentState.credentials.includes(goalJob.req)) {
+    const course = academyCourses.find((c: any) => c.n === goalJob.req)
+    if (course) {
+      const months = course.m
+      steps.push({
+        step: steps.length + 1,
+        description: `Complete education: ${goalJob.req}`,
+        months,
+        item: goalJob.req
+      })
+      totalMonths += months
+    }
+  }
+  
+  // Step 2: Certification requirement
+  if (goalJob.certReq && !currentState.credentials.includes(goalJob.certReq)) {
+    const course = academyCourses.find((c: any) => c.n === goalJob.certReq)
+    if (course) {
+      const months = course.m
+      steps.push({
+        step: steps.length + 1,
+        description: `Complete certification: ${goalJob.certReq}`,
+        months,
+        item: goalJob.certReq
+      })
+      totalMonths += months
+    }
+  }
+  
+  // Step 3: Transit level requirement
+  if (currentState.transit.level < goalJob.tReq) {
+    const levelDiff = goalJob.tReq - currentState.transit.level
+    // Rough estimate: 2-3 months per level
+    const months = levelDiff * 2
+    steps.push({
+      step: steps.length + 1,
+      description: `Improve transit: Level ${currentState.transit.level} → Level ${goalJob.tReq}`,
+      months
+    })
+    totalMonths += months
+  }
+  
+  // Step 4: Experience requirement
+  if (goalJob.expReq) {
+    // Need to work in prerequisite role first
+    const prerequisiteRole = goalJob.expReq.roles?.[0] || currentState.job.title
+    if (currentState.job.title !== prerequisiteRole) {
+      steps.push({
+        step: steps.length + 1,
+        description: `Switch to: ${prerequisiteRole} (prerequisite role)`,
+        months: 1
+      })
+      totalMonths += 1
+    }
+    
+    const neededMonths = (goalJob.expReq.minMonths || 12) - (currentState.tenure || 0)
+    if (neededMonths > 0) {
+      steps.push({
+        step: steps.length + 1,
+        description: `Gain experience: ${goalJob.expReq.minMonths} months as ${goalJob.expReq.roles.join('/')}`,
+        months: neededMonths
+      })
+      totalMonths += neededMonths
+    }
+  }
+  
+  // Final step: Apply for the job
+  steps.push({
+    step: steps.length + 1,
+    description: `Apply for and secure: ${goalJob.title}`,
+    months: 1
+  })
+  totalMonths += 1
+  
+  return { steps, totalMonths }
+}
+
 export default function Careers({ navigationRequest }: { navigationRequest?: CareerNavigationRequest | null }) {
-  const { state, applyForJob, unapplyForJob, jobBoard, calculatePayNegotiationModifier, dispatch, getJobEligibility } = useGame()
+  const { state, applyForJob, unapplyForJob, jobBoard, calculatePayNegotiationModifier, dispatch, getJobEligibility, academyCourses } = useGame()
   const [sort, setSort] = useState<SortKey>('best-match')
   const [view, setView] = useState<CareerView>('all')
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
@@ -717,6 +800,54 @@ export default function Careers({ navigationRequest }: { navigationRequest?: Car
               ))}
             </div>
           </div>
+
+          {/* Suggested Path to Goal */}
+          {(() => {
+            const { steps, totalMonths } = calculatePathToGoal(goalJobData.job, state, Array.isArray(academyCourses) ? academyCourses : [])
+            const completedSteps = steps.filter(s => {
+              if (s.description.includes('education:') && state.credentials.includes(goalJobData.job.req || '')) return true
+              if (s.description.includes('certification:') && state.credentials.includes(goalJobData.job.certReq || '')) return true
+              if (s.description.includes('Improve transit:') && state.transit.level >= goalJobData.job.tReq) return true
+              if (s.description.includes('Gain experience:') && goalJobData.eligibility.experienceMet) return true
+              return false
+            }).length
+            
+            return (
+              <div className="mt-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                <p className="text-xs font-bold uppercase text-blue-700 mb-3">📋 Suggested Path to Goal</p>
+                
+                <div className="mb-4 p-3 bg-white rounded-lg">
+                  <div className="flex justify-between items-baseline mb-1">
+                    <span className="text-sm font-bold text-slate-900">Estimated Timeline</span>
+                    <span className="text-2xl font-bold text-blue-600">{totalMonths} months</span>
+                  </div>
+                  <p className="text-xs text-slate-600">
+                    {completedSteps === steps.length ? (
+                      <span className="text-emerald-600 font-bold">✓ You are ready! Apply now!</span>
+                    ) : (
+                      <>Progress: <span className="font-bold">{completedSteps} of {steps.length} steps completed</span></>
+                    )}
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  {steps.map((s) => (
+                    <div key={s.step} className="flex gap-3 text-sm">
+                      <div className="flex-shrink-0 font-bold text-blue-600 w-6">{s.step}.</div>
+                      <div className="flex-1">
+                        <p className="text-slate-800">{s.description}</p>
+                        <p className="text-xs text-slate-500">≈ {s.months} month{s.months !== 1 ? 's' : ''}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-4 p-3 bg-blue-100 rounded text-xs text-blue-900">
+                  <span className="font-bold">💡 Tip:</span> This estimate assumes you pursue these steps in order. Your actual timeline may vary based on job opportunities, income, and other life events.
+                </div>
+              </div>
+            )
+          })()}
         </div>
       )}
 
