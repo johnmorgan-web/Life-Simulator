@@ -1,7 +1,9 @@
 # Bugs
-* Overpayment on savings/debt
-* Auto-investment for stocks
+* Tooltip not escaping wrapper
 * Duplicate code for achievements
+* Verify Journal button stopped working? A few commits but never actually fixed.
+* Chauffer transit level is not working even when hiring chauffeur and attempting to switch transit levels
+
 
 # Base game logic downgrades
 
@@ -12,9 +14,7 @@
 * Story
   * After account creation, show why they have the starting balance
   * Can maybe be used as a tutorial to show how to play
-  * Modify credit score based off of correct calculations and streaks of good payments. Decrease initially when taking out a loan but bringing it up slowly after repayment
-
-* Lose degree progress if you can't pay for it
+  * Implement buttons to reenact similar situations in history. Black Tuesday, Great Depression, 2008 housing crisis.
 
 # Tab page upgrades
 ## Academy
@@ -22,11 +22,12 @@
 
 ## Careers
 * Career page update to show (continue career, look for new job)
+* Fix career path
 
 ## Ledger
 
 ## Bank
-
+* Removing from savings is not working
 ## Relocate
 
 * Include international cities and potentially disable certain modes of transportation 
