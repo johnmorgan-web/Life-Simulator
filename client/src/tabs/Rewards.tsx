@@ -73,6 +73,34 @@ function filterPrizePoolByVehicleLicense(pool: RewardPrize[], credentials: strin
   })
 }
 
+function filterPrizePoolByThemeOwnership(pool: RewardPrize[], unlockedThemes: string[]) {
+  const unlockedSet = new Set(unlockedThemes)
+  return pool.filter((prize) => {
+    if (prize.kind !== 'theme') return true
+    if (unlockedSet.has(String(prize.value))) return false
+    return true
+  })
+}
+
+function filterPrizePoolByVehicleAffordability(pool: RewardPrize[], checkBalance: number, savingsBalance: number, vehicleDatabase: any) {
+  const totalLiquidity = checkBalance + savingsBalance
+  
+  return pool.filter((prize) => {
+    if (prize.kind !== 'vehicle') return true
+    if (!prize.vehicleId) return true
+    
+    const vehicle = vehicleDatabase?.vehicles?.find((v: any) => v.id === prize.vehicleId)
+    if (!vehicle) return true
+    
+    const newPrice = vehicle.newPrice || 0
+    
+    // Define affordability threshold: student must have at least 2x the vehicle price as liquid assets
+    const affordabilityThreshold = newPrice * 2
+    
+    return totalLiquidity >= affordabilityThreshold
+  })
+}
+
 function weightedChoiceIndex(pool: RewardPrize[]) {
   const totalWeight = pool.reduce((sum, p) => sum + Number(p.weight || 1), 0)
   let roll = Math.random() * totalWeight
@@ -171,7 +199,7 @@ function tierLabel(metric: AchievementRule['metric'], ticker?: string) {
 }
 
 export default function Rewards() {
-  const { state, dispatch, spinRewardWheel, rewardPrizePools, reloadCatalogs } = useGame()
+  const { state, dispatch, spinRewardWheel, rewardPrizePools, reloadCatalogs, vehicleDatabase } = useGame()
   const [wheelRotation, setWheelRotation] = useState(0)
   const [isSpinning, setIsSpinning] = useState(false)
   const [isReloadingCatalogs, setIsReloadingCatalogs] = useState(false)
@@ -188,8 +216,16 @@ export default function Rewards() {
   const liquidityTier = getLiquidityTier(Number(state.check || 0), Number(state.savings || 0))
   const credentials = Array.isArray((state as any).credentials) ? ((state as any).credentials as string[]) : []
   const tierPool = filterPrizePoolByTier(basePool, liquidityTier)
-  const prizePool = filterPrizePoolByVehicleLicense(tierPool, credentials)
-  const activePrizePool = prizePool.length > 0 ? prizePool : basePool
+  const licensePool = filterPrizePoolByVehicleLicense(tierPool, credentials)
+  const themePool = filterPrizePoolByThemeOwnership(licensePool, unlockedThemes)
+  const vehiclePool = filterPrizePoolByVehicleAffordability(themePool, Number(state.check || 0), Number(state.savings || 0), vehicleDatabase)
+  
+  // Use fully filtered pool if available, otherwise fall back to non-vehicle tier pool
+  const activePrizePool = vehiclePool.length > 0 
+    ? vehiclePool 
+    : tierPool.filter((p: any) => p.kind !== 'vehicle').length > 0 
+      ? tierPool.filter((p: any) => p.kind !== 'vehicle')
+      : tierPool
   const canAnimateSpin = activePrizePool.length > 0
   const segmentAngle = activePrizePool.length > 0 ? 360 / activePrizePool.length : 360
 
@@ -210,33 +246,47 @@ export default function Rewards() {
     if (isSpinning || Number(state.rewardTokens || 0) <= 0 || activePrizePool.length === 0) return
     setIsSpinning(true)
 
-    // Fire the server call immediately, in parallel with the visual spin,
-    // so the wheel starts moving the instant the user clicks rather than
-    // sitting still while awaiting the network response.
-    const resultPromise = spinRewardWheel()
+    try {
+      // Fire the server call immediately, in parallel with the visual spin,
+      // so the wheel starts moving the instant the user clicks rather than
+      // sitting still while awaiting the network response.
+      const resultPromise = spinRewardWheel()
 
-    // Start a placeholder rotation so the wheel appears to move right away.
-    // The easing curve starts very slowly, so the brief overlap before the
-    // server responds is nearly imperceptible.
-    const preSpinBase = wheelRotation + (360 * 5)
-    setWheelRotation(preSpinBase)
+      // Start a placeholder rotation so the wheel appears to move right away.
+      // The easing curve starts very slowly, so the brief overlap before the
+      // server responds is nearly imperceptible.
+      const preSpinBase = wheelRotation + (360 * 5)
+      setWheelRotation(preSpinBase)
 
-    const result = await resultPromise
-    const selectedPrize = result?.prize
-    let winningIndex = findPrizeIndex(selectedPrize)
-    if (winningIndex < 0) winningIndex = weightedChoiceIndex(activePrizePool)
+      const result = await resultPromise
+      if (!result) {
+        console.error('Spin returned no result')
+        setIsSpinning(false)
+        return
+      }
 
-    const centerAngle = (winningIndex * segmentAngle) + (segmentAngle / 2)
-    const normalizedPreSpin = ((preSpinBase % 360) + 360) % 360
-    const desiredFinal = (360 - centerAngle) % 360
-    const delta = (desiredFinal - normalizedPreSpin + 360) % 360
-    const nextRotation = preSpinBase + delta
+      const selectedPrize = result?.prize
+      let winningIndex = findPrizeIndex(selectedPrize)
+      if (winningIndex < 0) {
+        console.warn('Prize not found in pool, using weighted random')
+        winningIndex = weightedChoiceIndex(activePrizePool)
+      }
 
-    setWheelRotation(nextRotation)
+      const centerAngle = (winningIndex * segmentAngle) + (segmentAngle / 2)
+      const normalizedPreSpin = ((preSpinBase % 360) + 360) % 360
+      const desiredFinal = (360 - centerAngle) % 360
+      const delta = (desiredFinal - normalizedPreSpin + 360) % 360
+      const nextRotation = preSpinBase + delta
 
-    window.setTimeout(() => {
+      setWheelRotation(nextRotation)
+
+      window.setTimeout(() => {
+        setIsSpinning(false)
+      }, 4200)
+    } catch (err) {
+      console.error('Animated spin failed:', err)
       setIsSpinning(false)
-    }, 4200)
+    }
   }
 
   const tierStacks = useMemo(() => {
@@ -403,8 +453,13 @@ export default function Rewards() {
             onClick={async () => {
               if (isSpinning || Number(state.rewardTokens || 0) <= 0) return
               setIsSpinning(true)
-              await spinRewardWheel()
-              setIsSpinning(false)
+              try {
+                await spinRewardWheel()
+              } catch (err) {
+                console.error('Quick spin failed:', err)
+              } finally {
+                setIsSpinning(false)
+              }
             }}
             disabled={Number(state.rewardTokens || 0) <= 0 || isSpinning}
             className={`px-3 py-1 rounded text-xs font-bold ${Number(state.rewardTokens || 0) > 0 && !isSpinning ? 'bg-slate-700 text-white hover:bg-slate-800' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}

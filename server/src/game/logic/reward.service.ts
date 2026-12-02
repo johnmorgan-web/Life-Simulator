@@ -117,6 +117,41 @@ export class RewardService {
     });
   }
 
+  private applyThemeOwnershipFilterToPool(state: any, pool: RewardPrize[]): RewardPrize[] {
+    const unlockedThemes = new Set(
+      Array.isArray(state?.unlockedThemes)
+        ? state.unlockedThemes.map((t: any) => String(t))
+        : ['default'],
+    );
+
+    return pool.filter((prize) => {
+      if ((prize as any).kind !== 'theme') return true;
+      // Filter out already-unlocked themes to prevent duplicate rewards
+      if (unlockedThemes.has(String((prize as any).value))) return false;
+      return true;
+    });
+  }
+
+  private applyVehicleAffordabilityFilterToPool(state: any, pool: RewardPrize[]): RewardPrize[] {
+    const totalLiquidity = this.round2(Number(state?.check || 0) + Number(state?.savings || 0));
+
+    return pool.filter((prize) => {
+      if ((prize as any).kind !== 'vehicle') return true;
+
+      const explicitVehicleId = (prize as any).vehicleId;
+      if (!explicitVehicleId) return true;
+
+      const vehicle = vehicleDatabase.vehicles.find((v: any) => v.id === explicitVehicleId);
+      if (!vehicle) return true;
+
+      const newPrice = Number(vehicle.newPrice || 0);
+      // Define affordability threshold: student must have at least 2x the vehicle price as liquid assets
+      const affordabilityThreshold = newPrice * 2;
+
+      return totalLiquidity >= affordabilityThreshold;
+    });
+  }
+
   private buildHydratedState(
     state: Record<string, any> = {},
     usernameFallback?: string | null,
@@ -174,6 +209,9 @@ export class RewardService {
   }
 
   private chooseWeightedPrize(pool: RewardPrize[]): RewardPrize {
+    if (pool.length === 0) {
+      return { kind: 'cash', value: 250, weight: 1, label: '$250 fallback bonus' } as RewardPrize;
+    }
     const totalWeight = pool.reduce((sum, p) => sum + Number((p as any).weight || 1), 0);
     let roll = Math.random() * totalWeight;
     let chosen: RewardPrize = pool[pool.length - 1];
@@ -195,13 +233,19 @@ export class RewardService {
     const pool = rewardWheelPrizePools[category] || rewardWheelPrizePools.default;
     const tierFilteredPool = this.applyTierFilterToPool(state, pool as RewardPrize[]);
     const licenseFilteredPool = this.applyVehicleLicenseFilterToPool(state, tierFilteredPool);
-    const fallbackNonVehiclePool = tierFilteredPool.filter((p: any) => p.kind !== 'vehicle');
+    const themeFilteredPool = this.applyThemeOwnershipFilterToPool(state, licenseFilteredPool);
+    const affordabilityFilteredPool = this.applyVehicleAffordabilityFilterToPool(state, themeFilteredPool);
+    
+    // Fallback: only theme deduplication is applied; vehicle and affordability filters are dropped
+    const fallbackNonVehiclePool = licenseFilteredPool.filter((p: any) => p.kind !== 'vehicle');
+    const themeDeduplicatedFallback = this.applyThemeOwnershipFilterToPool(state, fallbackNonVehiclePool);
+    
     const effectivePool =
-      licenseFilteredPool.length > 0
-        ? licenseFilteredPool
-        : fallbackNonVehiclePool.length > 0
-          ? fallbackNonVehiclePool
-          : (pool as RewardPrize[]);
+      affordabilityFilteredPool.length > 0
+        ? affordabilityFilteredPool
+        : themeDeduplicatedFallback.length > 0
+          ? themeDeduplicatedFallback
+          : fallbackNonVehiclePool;
     const chosen = this.chooseWeightedPrize(effectivePool);
 
     if ((chosen as any).kind === 'vehicle') {
@@ -228,6 +272,7 @@ export class RewardService {
 
   private applyPrizeToState(state: any, prize: RewardPrize): Partial<GameState> {
     let check = Number(state.check || 0);
+    let savings = Number(state.savings || 0);
     let portfolio = Array.isArray(state.portfolio) ? [...state.portfolio] : [];
     let garage = Array.isArray(state.garage) ? [...state.garage] : [];
     let ownsVehicle = state.ownsVehicle;
@@ -244,10 +289,10 @@ export class RewardService {
       : String(state.lastAchievementCategory || 'general');
 
     if ((prize as any).kind === 'cash') {
-      check = this.round2(check + Number((prize as any).value || 0));
+      savings = this.round2(savings + Number((prize as any).value || 0));
       logs.push({
         date: `${state.month}/${state.year}`,
-        msg: `🎁 Reward wheel: ${(prize as any).label}`,
+        msg: `🎁 Reward wheel: ${(prize as any).label} (to savings)`,
       });
     } else if ((prize as any).kind === 'theme') {
       if (!unlockedThemes.includes((prize as any).value)) unlockedThemes.push((prize as any).value);
@@ -305,6 +350,7 @@ export class RewardService {
     return {
       ...state,
       check,
+      savings,
       portfolio,
       garage,
       ownsVehicle,
