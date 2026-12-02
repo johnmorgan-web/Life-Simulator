@@ -236,13 +236,16 @@ export class RewardService {
     const themeFilteredPool = this.applyThemeOwnershipFilterToPool(state, licenseFilteredPool);
     const affordabilityFilteredPool = this.applyVehicleAffordabilityFilterToPool(state, themeFilteredPool);
     
-    const fallbackNonVehiclePool = tierFilteredPool.filter((p: any) => p.kind !== 'vehicle');
+    // Fallback: only theme deduplication is applied; vehicle and affordability filters are dropped
+    const fallbackNonVehiclePool = licenseFilteredPool.filter((p: any) => p.kind !== 'vehicle');
+    const themeDeduplicatedFallback = this.applyThemeOwnershipFilterToPool(state, fallbackNonVehiclePool);
+    
     const effectivePool =
       affordabilityFilteredPool.length > 0
         ? affordabilityFilteredPool
-        : fallbackNonVehiclePool.length > 0
-          ? fallbackNonVehiclePool
-          : (pool as RewardPrize[]);
+        : themeDeduplicatedFallback.length > 0
+          ? themeDeduplicatedFallback
+          : fallbackNonVehiclePool;
     const chosen = this.chooseWeightedPrize(effectivePool);
 
     if ((chosen as any).kind === 'vehicle') {
