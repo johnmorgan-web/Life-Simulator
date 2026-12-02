@@ -269,6 +269,7 @@ export class RewardService {
 
   private applyPrizeToState(state: any, prize: RewardPrize): Partial<GameState> {
     let check = Number(state.check || 0);
+    let savings = Number(state.savings || 0);
     let portfolio = Array.isArray(state.portfolio) ? [...state.portfolio] : [];
     let garage = Array.isArray(state.garage) ? [...state.garage] : [];
     let ownsVehicle = state.ownsVehicle;
@@ -285,10 +286,10 @@ export class RewardService {
       : String(state.lastAchievementCategory || 'general');
 
     if ((prize as any).kind === 'cash') {
-      check = this.round2(check + Number((prize as any).value || 0));
+      savings = this.round2(savings + Number((prize as any).value || 0));
       logs.push({
         date: `${state.month}/${state.year}`,
-        msg: `🎁 Reward wheel: ${(prize as any).label}`,
+        msg: `🎁 Reward wheel: ${(prize as any).label} (to savings)`,
       });
     } else if ((prize as any).kind === 'theme') {
       if (!unlockedThemes.includes((prize as any).value)) unlockedThemes.push((prize as any).value);
@@ -346,6 +347,7 @@ export class RewardService {
     return {
       ...state,
       check,
+      savings,
       portfolio,
       garage,
       ownsVehicle,
