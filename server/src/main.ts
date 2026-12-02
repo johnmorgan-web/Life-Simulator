@@ -89,6 +89,11 @@ function collectNestRoutes(app: INestApplication): string[] {
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  
+  // Increase payload size limit to handle large user state
+  app.use(require('express').json({ limit: '50mb' }));
+  app.use(require('express').urlencoded({ limit: '50mb', extended: true }));
+  
   const staticDir = path.resolve(process.cwd(), '..', 'client-dist');
   const indexFile = path.join(staticDir, 'index.html');
   const corsOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173')
